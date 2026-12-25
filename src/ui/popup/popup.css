@@ -1,0 +1,127 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #0b1220;
+  color: #e7f2f4;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 340px;
+  min-width: 280px;
+  max-width: 100vw;
+  margin: 0;
+  background: #0b1220;
+}
+
+.popup {
+  padding: 28px 24px 24px;
+}
+
+.eyebrow {
+  margin: 0 0 10px;
+  color: #5eead4;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  color: #f3fbfc;
+  font-size: 1.8rem;
+  letter-spacing: -0.04em;
+}
+
+.tagline {
+  margin: 6px 0 24px;
+  color: #b6c8d0;
+  font-size: 0.94rem;
+}
+
+.readiness {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #263d4c;
+  border-radius: 10px;
+  background: #111d2c;
+}
+
+.status-indicator {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #facc15;
+  box-shadow: 0 0 0 3px rgb(250 204 21 / 16%);
+}
+
+.readiness[data-ready="true"] .status-indicator {
+  background: #2dd4bf;
+  box-shadow: 0 0 0 3px rgb(45 212 191 / 16%);
+}
+
+.readiness[data-ready="false"] .status-indicator {
+  background: #fb7185;
+  box-shadow: 0 0 0 3px rgb(251 113 133 / 16%);
+}
+
+#readiness-status {
+  margin: 0;
+  color: #e7f2f4;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.detail,
+.feedback {
+  min-height: 1.25em;
+  margin: 8px 0 18px;
+  color: #b6c8d0;
+  font-size: 0.78rem;
+}
+
+button {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 9px;
+  background: #14b8a6;
+  color: #06201f;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 750;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+
+button:hover {
+  background: #5eead4;
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+button:focus-visible {
+  outline: 3px solid #ccfbf1;
+  outline-offset: 3px;
+}
+
+.feedback {
+  margin-bottom: 0;
+}
+
+@media (max-width: 320px) {
+  .popup {
+    padding: 22px 18px 18px;
+  }
+}

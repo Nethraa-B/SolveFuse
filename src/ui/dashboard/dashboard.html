@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b1220">
+    <title>Dashboard · SolveFuse</title>
+    <link rel="stylesheet" href="dashboard.css">
+    <script type="module" src="dashboard.js"></script>
+  </head>
+  <body>
+    <main class="page">
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">Solve anywhere. Sync everywhere.</p>
+          <h1>SolveFuse <span>Dashboard</span></h1>
+        </div>
+        <p id="data-status" class="data-status" role="status" aria-live="polite">Loading local data…</p>
+      </header>
+
+      <section aria-labelledby="overview-heading">
+        <div class="section-heading">
+          <h2 id="overview-heading">Your progress</h2>
+          <p>Only accepted submissions saved on this device are counted.</p>
+        </div>
+
+        <div class="summary-grid">
+          <article class="stat-card stat-card-primary">
+            <p class="stat-label">Unique solved problems</p>
+            <p class="stat-value" id="unique-problems">—</p>
+            <p class="stat-note">Counted separately for each platform</p>
+          </article>
+          <article class="stat-card">
+            <p class="stat-label">Accepted submissions</p>
+            <p class="stat-value" id="accepted-submissions">—</p>
+            <p class="stat-note">Every accepted attempt, including repeats</p>
+          </article>
+        </div>
+      </section>
+
+      <section aria-labelledby="platforms-heading">
+        <div class="section-heading">
+          <h2 id="platforms-heading">Platforms</h2>
+          <p>Platform problem identities are not merged across sites.</p>
+        </div>
+        <div class="platform-grid">
+          <article class="platform-card">
+            <h3>LeetCode</h3>
+            <p><strong id="leetcode-solved">—</strong> unique solved</p>
+            <p><strong id="leetcode-submissions">—</strong> accepted submissions</p>
+          </article>
+          <article class="platform-card">
+            <h3>GeeksforGeeks</h3>
+            <p><strong id="geeksforgeeks-solved">—</strong> unique solved</p>
+            <p><strong id="geeksforgeeks-submissions">—</strong> accepted submissions</p>
+          </article>
+          <article class="platform-card">
+            <h3>Codeforces</h3>
+            <p><strong id="codeforces-solved">—</strong> unique solved</p>
+            <p><strong id="codeforces-submissions">—</strong> accepted submissions</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="empty-state" class="empty-state" aria-labelledby="empty-heading" hidden>
+        <div class="empty-mark" aria-hidden="true">SF</div>
+        <h2 id="empty-heading">Your solving history starts here</h2>
+        <p>No accepted submissions have been saved yet. Your stats will appear here as activity is added.</p>
+      </section>
+
+      <section id="error-state" class="error-state" role="alert" hidden>
+        <h2>Couldn't load local data</h2>
+        <p id="error-message">Check the extension and try again.</p>
+        <button id="retry-load" type="button">Try again</button>
+      </section>
+    </main>
+  </body>
+</html>

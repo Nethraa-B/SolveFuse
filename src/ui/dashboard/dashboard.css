@@ -1,0 +1,265 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #0b1220;
+  color: #e7f2f4;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  font-smooth: always;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgb(20 184 166 / 10%), transparent 34rem),
+    #0b1220;
+}
+
+.page {
+  width: min(100% - 40px, 1080px);
+  margin: 0 auto;
+  padding: 52px 0 72px;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 32px;
+  border-bottom: 1px solid #243847;
+}
+
+.eyebrow {
+  margin: 0 0 10px;
+  color: #5eead4;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  color: #f3fbfc;
+  font-size: clamp(1.8rem, 5vw, 2.5rem);
+  letter-spacing: -0.045em;
+}
+
+h1 span {
+  color: #a9bdc7;
+  font-weight: 500;
+}
+
+.data-status {
+  margin: 0 0 5px;
+  color: #b6c8d0;
+  font-size: 0.88rem;
+  text-align: right;
+}
+
+section {
+  margin-top: 36px;
+}
+
+.section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.section-heading h2 {
+  margin: 0;
+  color: #e7f2f4;
+  font-size: 1.15rem;
+}
+
+.section-heading p {
+  margin: 0;
+  color: #a9bdc7;
+  font-size: 0.85rem;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.stat-card,
+.platform-card {
+  border: 1px solid #263d4c;
+  border-radius: 14px;
+  background: #111d2c;
+}
+
+.stat-card {
+  min-height: 180px;
+  padding: 22px 24px;
+}
+
+.stat-card-primary {
+  border-color: #1d716c;
+  background: linear-gradient(135deg, #102b33, #111d2c 72%);
+}
+
+.stat-label {
+  margin: 0;
+  color: #bfd0d7;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.stat-value {
+  margin: 14px 0 8px;
+  color: #5eead4;
+  font-size: 2.8rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.stat-note {
+  margin: 0;
+  color: #a9bdc7;
+  font-size: 0.82rem;
+}
+
+.platform-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.platform-card {
+  padding: 20px;
+}
+
+.platform-card h3 {
+  margin: 0 0 18px;
+  color: #f3fbfc;
+  font-size: 1rem;
+}
+
+.platform-card p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 0 0;
+  color: #b6c8d0;
+  font-size: 0.85rem;
+}
+
+.platform-card strong {
+  color: #5eead4;
+  font-variant-numeric: tabular-nums;
+}
+
+.empty-state,
+.error-state {
+  margin-top: 34px;
+  padding: 32px 24px;
+  border: 1px solid #263d4c;
+  border-radius: 14px;
+  background: #101b29;
+  text-align: center;
+}
+
+.empty-mark {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 16px;
+  place-items: center;
+  border: 1px solid #237e75;
+  border-radius: 13px;
+  background: #123333;
+  color: #5eead4;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.empty-state h2,
+.error-state h2 {
+  margin: 0;
+  color: #e7f2f4;
+  font-size: 1.12rem;
+}
+
+.empty-state p,
+.error-state p {
+  max-width: 520px;
+  margin: 10px auto 0;
+  color: #b6c8d0;
+  line-height: 1.6;
+}
+
+.error-state {
+  border-color: #7f3446;
+}
+
+button {
+  min-height: 42px;
+  margin-top: 20px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #14b8a6;
+  color: #06201f;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 750;
+}
+
+button:hover {
+  background: #5eead4;
+}
+
+button:focus-visible {
+  outline: 3px solid #ccfbf1;
+  outline-offset: 3px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 700px) {
+  .page {
+    width: min(100% - 32px, 560px);
+    padding-top: 32px;
+  }
+
+  .page-header,
+  .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .data-status {
+    text-align: left;
+  }
+
+  .platform-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stat-card {
+    min-height: 155px;
+  }
+}
