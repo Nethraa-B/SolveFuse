@@ -34,3 +34,13 @@ export async function readSubmissions() {
 
   return stored.submissions;
 }
+
+export async function writeSubmissions(submissions) {
+  assertTrustedExtensionContext();
+
+  if (!Array.isArray(submissions)) {
+    throw new TypeError("Submissions must be an array.");
+  }
+
+  await chrome.storage.local.set({ submissions });
+}

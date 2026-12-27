@@ -1,5 +1,3 @@
-import { readSubmissions } from "../../storage/storage.js";
-
 const platforms = [
   { id: "leetcode", label: "LeetCode" },
   { id: "geeksforgeeks", label: "GeeksforGeeks" },
@@ -13,44 +11,6 @@ const emptyState = document.querySelector("#empty-state");
 const errorState = document.querySelector("#error-state");
 const errorMessage = document.querySelector("#error-message");
 const retryButton = document.querySelector("#retry-load");
-
-function calculateStats(submissions) {
-  const stats = Object.fromEntries(
-    platforms.map(({ id }) => [id, { problemKeys: new Set(), submissions: 0 }])
-  );
-
-  for (const submission of submissions) {
-    if (
-      !submission
-      || typeof submission !== "object"
-      || typeof submission.platform !== "string"
-      || typeof submission.status !== "string"
-      || submission.status.toLowerCase() !== "accepted"
-    ) {
-      continue;
-    }
-
-    const platform = stats[submission.platform.toLowerCase()];
-    if (!platform) {
-      continue;
-    }
-
-    platform.submissions += 1;
-    const problemIdentity = submission.problemKey ?? submission.problemId;
-    if (
-      (typeof problemIdentity === "string" && problemIdentity.trim() !== "")
-      || (typeof problemIdentity === "number" && Number.isFinite(problemIdentity))
-    ) {
-      platform.problemKeys.add(`${submission.platform.toLowerCase()}:${problemIdentity}`);
-    }
-  }
-
-  return {
-    accepted: Object.values(stats).reduce((total, platform) => total + platform.submissions, 0),
-    uniqueProblems: Object.values(stats).reduce((total, platform) => total + platform.problemKeys.size, 0),
-    platforms: stats
-  };
-}
 
 function setValue(selector, value) {
   document.querySelector(selector).textContent = String(value);
@@ -74,21 +34,24 @@ async function loadDashboard() {
   dataStatus.textContent = "Loading local data…";
 
   try {
-    const submissions = await readSubmissions();
-    const stats = calculateStats(submissions);
+    const response = await chrome.runtime.sendMessage({ type: "GET_STATS" });
+    if (!response?.ok || !response.stats) {
+      throw new Error(response?.error || "Statistics are unavailable.");
+    }
+    const stats = response.stats;
 
-    uniqueProblems.textContent = String(stats.uniqueProblems);
-    acceptedSubmissions.textContent = String(stats.accepted);
+    uniqueProblems.textContent = String(stats.totalUniqueSolvedProblems);
+    acceptedSubmissions.textContent = String(stats.totalAcceptedSubmissions);
     for (const { id } of platforms) {
       const platformStats = stats.platforms[id];
-      setValue(`#${id}-solved`, platformStats.problemKeys.size);
-      setValue(`#${id}-submissions`, platformStats.submissions);
+      setValue(`#${id}-solved`, platformStats.uniqueSolvedProblems);
+      setValue(`#${id}-submissions`, platformStats.acceptedSubmissions);
     }
 
-    emptyState.hidden = stats.accepted !== 0;
+    emptyState.hidden = stats.totalAcceptedSubmissions !== 0;
     dataStatus.textContent = "Local data loaded";
-  } catch {
-    showError("SolveFuse couldn't read its local submission data. Try again or reload the extension.");
+  } catch (error) {
+    showError(error instanceof Error ? error.message : "SolveFuse couldn't load local submission data.");
   }
 }
 
