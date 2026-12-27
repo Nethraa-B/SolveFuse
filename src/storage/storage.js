@@ -22,6 +22,18 @@ export async function initializeStorage() {
   if (!Object.prototype.hasOwnProperty.call(stored, "submissions")) {
     await chrome.storage.local.set({ submissions: [] });
   }
+
+  const syncData = await chrome.storage.local.get(["githubConfiguration", "syncQueue"]);
+  const defaults = {};
+  if (!Object.prototype.hasOwnProperty.call(syncData, "githubConfiguration")) {
+    defaults.githubConfiguration = null;
+  }
+  if (!Object.prototype.hasOwnProperty.call(syncData, "syncQueue")) {
+    defaults.syncQueue = [];
+  }
+  if (Object.keys(defaults).length) {
+    await chrome.storage.local.set(defaults);
+  }
 }
 
 export async function readSubmissions() {
@@ -43,4 +55,58 @@ export async function writeSubmissions(submissions) {
   }
 
   await chrome.storage.local.set({ submissions });
+}
+
+export async function readGitHubConfiguration() {
+  assertTrustedExtensionContext();
+
+  const stored = await chrome.storage.local.get({ githubConfiguration: null });
+  if (
+    stored.githubConfiguration !== null
+    && (
+      typeof stored.githubConfiguration !== "object"
+      || typeof stored.githubConfiguration.token !== "string"
+    )
+  ) {
+    throw new Error("Stored GitHub configuration is not in the expected format.");
+  }
+  return stored.githubConfiguration;
+}
+
+export async function writeGitHubConfiguration(configuration) {
+  assertTrustedExtensionContext();
+
+  if (
+    configuration !== null
+    && (
+      typeof configuration !== "object"
+      || typeof configuration.owner !== "string"
+      || typeof configuration.repository !== "string"
+      || typeof configuration.branch !== "string"
+      || typeof configuration.token !== "string"
+      || typeof configuration.includeSourceCode !== "boolean"
+    )
+  ) {
+    throw new TypeError("GitHub configuration is not in the expected format.");
+  }
+  await chrome.storage.local.set({ githubConfiguration: configuration });
+}
+
+export async function readSyncQueue() {
+  assertTrustedExtensionContext();
+
+  const stored = await chrome.storage.local.get({ syncQueue: [] });
+  if (!Array.isArray(stored.syncQueue)) {
+    throw new Error("Stored synchronization queue is not in the expected format.");
+  }
+  return stored.syncQueue;
+}
+
+export async function writeSyncQueue(queue) {
+  assertTrustedExtensionContext();
+
+  if (!Array.isArray(queue)) {
+    throw new TypeError("Synchronization queue must be an array.");
+  }
+  await chrome.storage.local.set({ syncQueue: queue });
 }

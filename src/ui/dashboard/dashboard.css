@@ -164,6 +164,183 @@ section {
   font-variant-numeric: tabular-nums;
 }
 
+.github-card {
+  padding: 24px;
+  border: 1px solid #263d4c;
+  border-radius: 14px;
+  background: #111d2c;
+}
+
+.github-connection-status {
+  margin: 0 0 20px;
+  color: #5eead4;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.github-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.github-fields label {
+  display: grid;
+  gap: 7px;
+  color: #d4e2e7;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.github-fields input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid #385160;
+  border-radius: 8px;
+  background: #0b1522;
+  color: #f3fbfc;
+  font: inherit;
+}
+
+.github-fields input:focus-visible {
+  border-color: #5eead4;
+  outline: 2px solid #5eead4;
+  outline-offset: 2px;
+}
+
+.source-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 18px;
+  color: #d4e2e7;
+  font-size: 0.86rem;
+}
+
+.source-consent input {
+  width: 17px;
+  height: 17px;
+  margin: 1px 0 0;
+  accent-color: #14b8a6;
+}
+
+.security-note,
+.destination-note {
+  margin: 12px 0 0;
+  color: #a9bdc7;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.destination-note {
+  color: #c4d5dc;
+}
+
+.github-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.github-actions button,
+#retry-sync {
+  margin-top: 0;
+}
+
+.button-secondary {
+  border: 1px solid #3c6670;
+  background: #152938;
+  color: #d9f7f3;
+}
+
+.button-secondary:hover {
+  background: #1c3d49;
+}
+
+.button-danger {
+  border: 1px solid #75404e;
+  background: #39212b;
+  color: #ffd8df;
+}
+
+.button-danger:hover {
+  background: #512b38;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.action-message {
+  min-height: 1.3em;
+  margin: 10px 0 0;
+  color: #b6c8d0;
+  font-size: 0.82rem;
+}
+
+.action-message[data-error="true"] {
+  color: #fda4af;
+}
+
+.sync-overview {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.sync-overview div {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid #263d4c;
+  border-radius: 9px;
+  background: #0d1826;
+}
+
+.sync-overview span {
+  color: #a9bdc7;
+  font-size: 0.74rem;
+}
+
+.sync-overview strong {
+  color: #5eead4;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sync-failures {
+  margin: 22px 0 16px;
+}
+
+.sync-failures h3 {
+  margin: 0 0 8px;
+  color: #e7f2f4;
+  font-size: 0.92rem;
+}
+
+.sync-failures ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sync-failures li {
+  padding: 11px 12px;
+  border-left: 3px solid #facc15;
+  border-radius: 4px 8px 8px 4px;
+  background: #182332;
+  color: #c4d5dc;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .empty-state,
 .error-state {
   margin-top: 34px;
@@ -252,6 +429,10 @@ button:focus-visible {
   .platform-grid {
     grid-template-columns: 1fr;
   }
+
+  .sync-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 480px) {
@@ -261,5 +442,13 @@ button:focus-visible {
 
   .stat-card {
     min-height: 155px;
+  }
+
+  .github-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .github-card {
+    padding: 18px;
   }
 }

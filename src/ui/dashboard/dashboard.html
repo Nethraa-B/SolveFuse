@@ -62,6 +62,86 @@
         </div>
       </section>
 
+      <section class="github-section" aria-labelledby="github-heading">
+        <div class="section-heading">
+          <h2 id="github-heading">GitHub synchronization</h2>
+          <p>Submission metadata is stored locally before sync is attempted.</p>
+        </div>
+
+        <div class="github-card">
+          <p id="github-connection-status" class="github-connection-status" role="status" aria-live="polite">
+            Checking GitHub configuration…
+          </p>
+
+          <form id="github-config-form" novalidate>
+            <div class="github-fields">
+              <label>
+                Repository owner
+                <input id="github-owner" name="owner" type="text" autocomplete="organization" required>
+              </label>
+              <label>
+                Repository name
+                <input id="github-repository" name="repository" type="text" autocomplete="off" required>
+              </label>
+              <label>
+                Target branch
+                <input id="github-branch" name="branch" type="text" value="main" autocomplete="off" required>
+              </label>
+              <label class="token-field">
+                Fine-grained personal access token
+                <input
+                  id="github-token"
+                  name="token"
+                  type="password"
+                  autocomplete="new-password"
+                  spellcheck="false"
+                  aria-describedby="github-security-note"
+                >
+              </label>
+            </div>
+
+            <label class="source-consent">
+              <input id="include-source-code" name="includeSourceCode" type="checkbox">
+              <span>Include captured source code in GitHub files when available</span>
+            </label>
+
+            <p id="github-security-note" class="security-note">
+              Use a fine-grained token limited to this repository with Contents read/write access.
+              The token is handled by the extension service worker and stored in Chrome local storage,
+              which is not an encrypted credential vault. The token is never sent to platform content scripts
+              or returned in dashboard status messages.
+            </p>
+            <p class="destination-note">
+              Saving assigns previously unbound local submissions to this repository. Existing queue items
+              remain bound to the repository and branch they were originally assigned.
+            </p>
+
+            <div class="github-actions">
+              <button id="test-github-connection" type="button" class="button-secondary">Test Connection</button>
+              <button id="save-github-configuration" type="submit">Save Configuration</button>
+              <button id="disconnect-github" type="button" class="button-danger">Disconnect</button>
+            </div>
+            <p id="github-action-message" class="action-message" aria-live="polite"></p>
+          </form>
+
+          <div class="sync-overview" aria-label="Synchronization queue status">
+            <div><span>Pending</span><strong id="sync-pending">—</strong></div>
+            <div><span>In progress</span><strong id="sync-in-progress">—</strong></div>
+            <div><span>Synced</span><strong id="sync-synced">—</strong></div>
+            <div><span>Retryable failures</span><strong id="sync-retryable">—</strong></div>
+            <div><span>Blocked</span><strong id="sync-blocked">—</strong></div>
+          </div>
+
+          <div class="sync-failures">
+            <h3>Needs attention</h3>
+            <ul id="sync-failure-list">
+              <li>No sync issues reported.</li>
+            </ul>
+          </div>
+          <button id="retry-sync" type="button" class="button-secondary">Retry Sync</button>
+        </div>
+      </section>
+
       <section id="empty-state" class="empty-state" aria-labelledby="empty-heading" hidden>
         <div class="empty-mark" aria-hidden="true">SF</div>
         <h2 id="empty-heading">Your solving history starts here</h2>

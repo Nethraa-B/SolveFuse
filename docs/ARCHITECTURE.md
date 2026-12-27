@@ -8,7 +8,7 @@ SolveFuse is a standalone Chrome Extension for tracking accepted DSA submissions
 - **Platform:** Chrome Extension, Manifest V3
 - **Technology:** Vanilla JavaScript (ES6+), HTML, CSS, Chrome Storage API, and REST APIs
 
-This document describes the planned architecture. It does not imply that extension functionality has been implemented. The project is intended to run without a backend, paid APIs, React, or unnecessary dependencies.
+This document describes the architecture and current implementation boundaries. The extension foundation, common submission engine, trusted local storage, and GitHub synchronization queue are implemented; platform detection and automatic submission capture are not. The project is intended to run without a backend, paid APIs, React, or unnecessary dependencies.
 
 ## Design principles
 
@@ -24,21 +24,21 @@ This document describes the planned architecture. It does not imply that extensi
 
 | Location | Responsibility |
 | --- | --- |
-| `src/background/` | Manifest V3 service worker. Coordinates lifecycle events, messages, scheduled or resumed work, and synchronization without owning platform parsing. |
+| `src/background/` | Manifest V3 service worker. Coordinates lifecycle events, trusted extension-page messages, serialized submission writes, and alarm-driven synchronization without owning platform parsing. |
 | `src/content/` | Content scripts injected on supported coding-platform pages. Detect submission outcomes and collect the permitted submission details from the page. |
 | `src/platforms/leetcode/` | LeetCode page matching, accepted-submission detection, and platform-to-common-model mapping. |
 | `src/platforms/geeksforgeeks/` | GeeksforGeeks page matching, accepted-submission detection, and platform-to-common-model mapping. |
 | `src/platforms/codeforces/` | Codeforces integration, prioritizing the official `user.status` API using a configured user handle and mapping its submission metadata to the common model. Browser-based source capture is optional and subject to platform restrictions. |
-| `src/core/` | Platform-independent application rules, submission normalization, deduplication, and coordination between storage and synchronization. |
-| `src/storage/` | Chrome Storage API access and persistence for submissions, user preferences, the synchronization queue, and (if needed) separate revision-scheduling data. |
-| `src/github/` | GitHub REST API integration, deterministic repository destination paths, synchronization operations, and API error handling. |
+| `src/core/` | Platform-independent submission normalization, validation, stable identity generation, deduplication, and analytics. |
+| `src/storage/` | Trusted-context Chrome Storage API access for submissions, GitHub configuration, and the persistent synchronization queue. Chrome local storage is not an encrypted credential vault. |
+| `src/github/` | Configuration validation, GitHub REST Contents API client, deterministic Markdown paths, queue recovery, synchronization, and retry policy. |
 | `src/utils/` | Small shared utilities, such as date formatting or validation, that do not belong to a platform or feature module. |
 | `src/ui/popup/` | Compact extension popup for status, recent activity, and quick access to the dashboard. |
 | `src/ui/dashboard/` | Extension dashboard for browsing submissions, filtering activity, reviewing analytics and sync status, and (optionally, after core functionality is stable) managing revision schedules. |
 | `assets/icons/` | Extension icon assets for the toolbar and browser surfaces. |
 | `tests/` | Automated tests for shared model, queue, platform mapping, and other isolated behavior as implementation is added. |
 
-The Manifest V3 manifest and any build-free static entry files will be added when implementation begins; this initial structure intentionally does not create extension functionality.
+The Manifest V3 extension uses only the storage and alarms permissions plus the GitHub API host permission. Platform host permissions and content scripts remain deferred until platform integrations are implemented.
 
 ## Submission lifecycle
 
@@ -91,16 +91,18 @@ The extension must not fabricate source text, treat inaccessible code as an erro
 
 Chrome Storage API is the planned local persistence layer; no application backend is required. Storage is responsible for submission records, preferences, and pending synchronization state. Core logic should interact through storage helpers rather than accessing Chrome storage directly throughout the application.
 
-Each submission is saved locally before being queued for GitHub synchronization. The queue is persistent so pending work can resume after the service worker stops, the browser restarts, or the network becomes available again. On startup or queue recovery, interrupted `in progress` items must be returned to a recoverable state and reconciled before processing. Queue processing should be idempotent and deduplicate by stable submission identity. Use deterministic GitHub destination paths so a retry targets the same resource. Before retrying a write after an ambiguous network failure, check the destination to determine whether the prior write succeeded.
+Each submission is saved locally before being queued for GitHub synchronization. If queue creation is interrupted after the submission is saved, recovery compares local submissions with queue identities and recreates missing entries. The persistent queue uses `pending`, `in_progress`, `synced`, `retryable_failure`, and `blocked` states. Each item retains the owner, repository, and branch it was originally assigned; changing configuration never silently redirects it. Items without a destination because no configuration existed are bound only after the user saves a configuration, which the dashboard explains.
 
-Each queued item should track its submission identity, status (pending, in progress, synced, or failed/retryable), attempt metadata, and the last error needed to explain a failure without storing sensitive response data. Transient network or rate-limit failures should remain retryable with bounded backoff; use Chrome alarms where appropriate to schedule retry work that must outlast the service worker's current lifetime. Permanent authorization or configuration failures should be surfaced to the user and retained for correction rather than silently discarded. Mark an item synced only after confirming the destination contains the intended write, either from the write response or reconciliation.
+Queue processing is serialized and idempotent. Interrupted `in_progress` items recover as retryable work; deterministic destinations are checked before each create, and ambiguous write outcomes are reconciled by reading the destination. Existing files are never overwritten: identical content counts as already synced, while different content is blocked for review. Network and rate-limit failures use bounded exponential backoff and honor GitHub retry headers; Chrome alarms persist retry and recovery work beyond a service-worker lifetime. Authorization, permission, repository configuration, and file conflict failures are surfaced as blocked states rather than silently discarded. Queue errors contain no credential values.
 
 ## GitHub integration
 
-The GitHub module owns REST API communication and maps normalized submissions to deterministic paths in the selected synchronization destination. Credentials must be narrowly scoped to the required repository operations and accessible only to trusted extension contexts, such as the service worker or extension UI. Never expose credentials to content scripts or include them in submission records, exports, logs, or Git commits. Use a user-authorized credential flow; Chrome Storage API persistence must not be described as encryption at rest. API failures must leave the local submission intact and the queue recoverable.
+The GitHub module uses the Contents REST API to create deterministic Markdown files under platform/problem/submission-specific paths. It includes available metadata only. Source code is included only when present and the user explicitly enables it in dashboard configuration. The read-only Test Connection action validates repository access; it does not claim token write access based solely on a successful read. A confirmed successful write is required to establish that synchronization works.
+
+The user supplies a fine-grained personal access token scoped to the selected repository and the required Contents read/write operations. The token is stored separately from submission and queue records, read only by trusted extension code, and never returned in status responses, written to logs, or included in synchronized Markdown. Chrome local storage is not encrypted at rest; users should treat this limitation as part of the credential decision. The extension does not perform live API requests during automated tests.
 
 ## Popup and dashboard
 
-The popup is the quick status surface: it can summarize recent accepted submissions and indicate whether synchronization is current or needs attention. The dashboard is the detailed local view: it can list and filter submissions, show per-platform totals and progress analytics, and explain pending or failed synchronization. An optional revision-scheduling feature may let users plan problem reviews; keep its schedule and review state separate from the submission model, and defer its implementation until core capture, storage, and synchronization are stable.
+The popup is the quick status surface: it can summarize recent accepted submissions and indicate whether synchronization is current or needs attention. The dashboard is the detailed local view: it can list and filter submissions, show per-platform totals and progress analytics, configure and test a GitHub destination, disconnect, retry synchronization, and explain pending or failed queue items. Saving a configuration assigns previously unbound local submissions to that destination; already-bound queue items remain attached to their original destination. An optional revision-scheduling feature may let users plan problem reviews; keep its schedule and review state separate from the submission model, and defer its implementation until core capture, storage, and synchronization are stable.
 
 Both surfaces should derive submission data from the same local model and storage layer. Analytics should remain available from locally captured records without requiring a network connection; GitHub synchronization status is displayed separately from submission history. Revision schedules, if introduced, are managed as a separate optional feature and do not change submission history or counts.

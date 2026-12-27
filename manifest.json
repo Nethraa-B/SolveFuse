@@ -5,7 +5,11 @@
   "description": "Track accepted DSA submissions and review your progress.",
   "minimum_chrome_version": "102",
   "permissions": [
-    "storage"
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://api.github.com/*"
   ],
   "background": {
     "service_worker": "src/background/service-worker.js",
