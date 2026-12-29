@@ -7,7 +7,8 @@ export const SUPPORTED_PLATFORMS = Object.freeze([
 const OPTIONAL_TEXT_FIELDS = [
   "language",
   "difficulty",
-  "primaryTopic"
+  "primaryTopic",
+  "submittedAtRelative"
 ];
 
 const OPTIONAL_MEASURE_FIELDS = [
@@ -118,6 +119,13 @@ export function normalizeSubmission(input, capturedAt = new Date().toISOString()
       return resultError("submittedAt must be a valid date string when provided.");
     }
     submission.submittedAt = new Date(input.submittedAt).toISOString();
+  }
+
+  if (input.detectedAt !== undefined) {
+    if (typeof input.detectedAt !== "string" || !Number.isFinite(Date.parse(input.detectedAt))) {
+      return resultError("detectedAt must be a valid date string when provided.");
+    }
+    submission.detectedAt = new Date(input.detectedAt).toISOString();
   }
 
   for (const field of OPTIONAL_TEXT_FIELDS) {

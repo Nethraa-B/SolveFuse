@@ -3,7 +3,7 @@ import test from "node:test";
 import { decodeUtf8Base64 } from "../src/github/client.mjs";
 import { createGitHubSyncManager } from "../src/github/sync.mjs";
 
-const TOKEN = "github_pat_test_token_that_is_not_real_1234567890";
+const TOKEN = "fixture-value-for-auth-tests";
 const TARGET = {
   owner: "solvefuse-test",
   repository: "practice-log",
@@ -197,6 +197,49 @@ test("keeps network failures retryable with bounded backoff", async () => {
   assert.equal(status.failures[0].error, "Network request to GitHub failed.");
   assert.ok(scheduled.some((time) => time >= now + 30_000));
   assert.equal(harness.calls.filter((call) => call.method === "PUT").length, 1);
+});
+
+test("keeps local submissions and persistent retry state through restart, then syncs once on retry", async () => {
+  const now = 1_800_000_000_000;
+  const item = submission({ detectedAt: new Date(now - 60_000).toISOString() });
+  const storage = createMemoryStorage({ submissions: [item] });
+  const failedHarness = apiHarness({
+    put: async () => {
+      throw new TypeError("temporary network outage");
+    }
+  });
+  const firstManager = makeManager({
+    storage,
+    fetchImpl: failedHarness.fetchImpl,
+    now: () => now
+  }).manager;
+  await firstManager.saveConfiguration(TARGET);
+  await firstManager.enqueueSubmission(item);
+  await firstManager.processQueue();
+
+  assert.deepEqual(await storage.readSubmissions(), [item]);
+  assert.equal(storage.state.queue[0].status, "retryable_failure");
+  assert.ok(storage.state.queue[0].nextAttemptAt > now);
+  assert.equal(failedHarness.calls.filter((call) => call.method === "PUT").length, 1);
+
+  const successfulHarness = apiHarness();
+  const restartedManager = makeManager({
+    storage,
+    fetchImpl: successfulHarness.fetchImpl,
+    now: () => storage.state.queue[0].nextAttemptAt + 1
+  }).manager;
+  await restartedManager.recover();
+  await restartedManager.processQueue();
+
+  assert.deepEqual(await storage.readSubmissions(), [item]);
+  assert.equal(storage.state.queue.length, 1);
+  assert.equal(storage.state.queue[0].status, "synced");
+  assert.equal(successfulHarness.calls.filter((call) => call.method === "PUT").length, 1);
+
+  await restartedManager.enqueueSubmission(item);
+  await restartedManager.processQueue();
+  assert.equal(storage.state.queue.length, 1);
+  assert.equal(successfulHarness.calls.filter((call) => call.method === "PUT").length, 1);
 });
 
 test("blocks authorization failures without exposing response or token details", async () => {

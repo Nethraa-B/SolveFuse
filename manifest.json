@@ -11,6 +11,19 @@
   "host_permissions": [
     "https://api.github.com/*"
   ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://leetcode.com/problems/*",
+        "https://leetcode.com/submissions/detail/*"
+      ],
+      "js": [
+        "src/platforms/leetcode/detector.js",
+        "src/content/leetcode-content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
   "background": {
     "service_worker": "src/background/service-worker.js",
     "type": "module"

@@ -10,6 +10,7 @@ import {
   writeSyncQueue
 } from "../storage/storage.js";
 import { createGitHubSyncManager } from "../github/sync.mjs";
+import { validateLeetCodeCaptureMessage } from "../platforms/leetcode/message-validation.mjs";
 
 const SYNC_RETRY_ALARM = "solvefuse-github-sync";
 const submissionProcessor = createSubmissionProcessor({
@@ -90,6 +91,7 @@ const messageFields = {
   GET_STATUS: ["type"],
   GET_STATS: ["type"],
   CAPTURE_SUBMISSION: ["type", "submission"],
+  CAPTURE_LEETCODE_ACCEPTED: ["type", "submission"],
   GET_GITHUB_STATUS: ["type"],
   TEST_GITHUB_CONNECTION: ["type", "configuration"],
   SAVE_GITHUB_CONFIGURATION: ["type", "configuration"],
@@ -109,6 +111,45 @@ function safeFailureResponse() {
   };
 }
 
+async function persistAndQueueSubmission(submission) {
+  const result = await submissionProcessor.capture(submission);
+  if (!result.valid) {
+    return { ok: false, error: result.error };
+  }
+
+  let recoveryAlarmScheduled = true;
+  try {
+    await chrome.alarms.create(SYNC_RETRY_ALARM, { when: Date.now() + 60_000 });
+  } catch {
+    recoveryAlarmScheduled = false;
+    console.error("SolveFuse could not schedule queue recovery.");
+  }
+
+  try {
+    await syncManager.enqueueSubmission(result.submission);
+    await syncManager.processQueue();
+    const response = {
+      ok: true,
+      stored: true,
+      duplicate: result.duplicate,
+      submissionId: result.submission.submissionId
+    };
+    if (!recoveryAlarmScheduled) {
+      response.warning = "Submission was saved, but queue recovery could not be scheduled. Reopen the dashboard to recover it.";
+    }
+    return response;
+  } catch {
+    return {
+      ok: true,
+      stored: true,
+      syncQueued: false,
+      duplicate: result.duplicate,
+      submissionId: result.submission.submissionId,
+      warning: "Submission was saved locally. Queue recovery will retry scheduling synchronization."
+    };
+  }
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (
     !message
@@ -119,18 +160,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return;
   }
 
-  if (
-    !trustedPage(sender)
-    || (dashboardOnlyMessages.has(message.type) && sender.url !== dashboardUrl)
-  ) {
-    sendResponse({ ok: false, error: "This operation is unavailable in this extension context." });
-    return;
-  }
+  if (message.type === "CAPTURE_LEETCODE_ACCEPTED") {
+    const validation = validateLeetCodeCaptureMessage(message, sender, chrome.runtime.id);
+    if (!validation.valid) {
+      sendResponse({ ok: false, error: validation.error });
+      return;
+    }
+  } else {
+    if (
+      !trustedPage(sender)
+      || (dashboardOnlyMessages.has(message.type) && sender.url !== dashboardUrl)
+    ) {
+      sendResponse({ ok: false, error: "This operation is unavailable in this extension context." });
+      return;
+    }
 
-  const allowedFields = new Set(messageFields[message.type]);
-  if (Object.keys(message).some((key) => !allowedFields.has(key))) {
-    sendResponse({ ok: false, error: "Unsupported message fields." });
-    return;
+    const allowedFields = new Set(messageFields[message.type]);
+    if (Object.keys(message).some((key) => !allowedFields.has(key))) {
+      sendResponse({ ok: false, error: "Unsupported message fields." });
+      return;
+    }
   }
 
   const task = (async () => {
@@ -150,43 +199,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return { ok: true, stats: calculateSubmissionStats(await readSubmissions()) };
     }
 
-    if (message.type === "CAPTURE_SUBMISSION") {
-      const result = await submissionProcessor.capture(message.submission);
-      if (!result.valid) {
-        return { ok: false, error: result.error };
-      }
-
-      let recoveryAlarmScheduled = true;
-      try {
-        await chrome.alarms.create(SYNC_RETRY_ALARM, { when: Date.now() + 60_000 });
-      } catch {
-        recoveryAlarmScheduled = false;
-        console.error("SolveFuse could not schedule queue recovery.");
-      }
-
-      try {
-        await syncManager.enqueueSubmission(result.submission);
-        await syncManager.processQueue();
-        const response = {
-          ok: true,
-          stored: true,
-          duplicate: result.duplicate,
-          submissionId: result.submission.submissionId
-        };
-        if (!recoveryAlarmScheduled) {
-          response.warning = "Submission was saved, but queue recovery could not be scheduled. Reopen the dashboard to recover it.";
-        }
-        return response;
-      } catch {
-        return {
-          ok: true,
-          stored: true,
-          syncQueued: false,
-          duplicate: result.duplicate,
-          submissionId: result.submission.submissionId,
-          warning: "Submission was saved locally. Queue recovery will retry scheduling synchronization."
-        };
-      }
+    if (message.type === "CAPTURE_SUBMISSION" || message.type === "CAPTURE_LEETCODE_ACCEPTED") {
+      return persistAndQueueSubmission(message.submission);
     }
 
     if (message.type === "GET_GITHUB_STATUS") {
