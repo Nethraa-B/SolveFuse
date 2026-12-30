@@ -24,6 +24,15 @@ const githubTestButton = document.querySelector("#test-github-connection");
 const githubSaveButton = document.querySelector("#save-github-configuration");
 const githubDisconnectButton = document.querySelector("#disconnect-github");
 const retrySyncButton = document.querySelector("#retry-sync");
+const codeforcesForm = document.querySelector("#codeforces-config-form");
+const codeforcesHandle = document.querySelector("#codeforces-handle");
+const codeforcesConnectionStatus = document.querySelector("#codeforces-connection-status");
+const codeforcesLastSync = document.querySelector("#codeforces-last-sync");
+const codeforcesActionMessage = document.querySelector("#codeforces-action-message");
+const saveCodeforcesButton = document.querySelector("#save-codeforces-handle");
+const syncCodeforcesButton = document.querySelector("#sync-codeforces-now");
+const disconnectCodeforcesButton = document.querySelector("#disconnect-codeforces");
+let codeforcesConfigured = false;
 
 function setValue(selector, value) {
   document.querySelector(selector).textContent = String(value);
@@ -88,6 +97,32 @@ async function loadSyncStatus() {
     throw new Error(response?.error || "GitHub synchronization status is unavailable.");
   }
   renderSyncStatus(response.status);
+}
+
+function renderCodeforcesStatus(status) {
+  codeforcesConfigured = status.configured;
+  syncCodeforcesButton.disabled = !codeforcesConfigured;
+  if (codeforcesConfigured) {
+    codeforcesHandle.value = status.handle;
+    codeforcesConnectionStatus.textContent = `Connected to Codeforces as ${status.handle}.`;
+  } else {
+    codeforcesConnectionStatus.textContent = "Codeforces is not connected.";
+  }
+  codeforcesLastSync.textContent = status.lastSuccessfulAt
+    ? `Last successful sync or baseline: ${new Date(status.lastSuccessfulAt).toLocaleString()}`
+    : "Last successful sync or baseline: Not yet connected.";
+  if (status.lastError) {
+    codeforcesActionMessage.textContent = status.lastError;
+    codeforcesActionMessage.dataset.error = "true";
+  }
+}
+
+async function loadCodeforcesStatus() {
+  const response = await chrome.runtime.sendMessage({ type: "GET_CODEFORCES_STATUS" });
+  if (!response?.ok || !response.status) {
+    throw new Error(response?.error || "Codeforces synchronization status is unavailable.");
+  }
+  renderCodeforcesStatus(response.status);
 }
 
 async function runGithubAction(button, request, fallbackMessage) {
@@ -209,8 +244,73 @@ retrySyncButton.addEventListener("click", async () => {
   }
 });
 
+async function runCodeforcesAction(button, request, fallbackMessage) {
+  button.disabled = true;
+  codeforcesActionMessage.textContent = "";
+  codeforcesActionMessage.dataset.error = "false";
+  try {
+    const response = await chrome.runtime.sendMessage(request);
+    if (response?.status) {
+      renderCodeforcesStatus(response.status);
+    }
+    if (!response?.ok) {
+      codeforcesActionMessage.textContent = response?.error || fallbackMessage;
+      codeforcesActionMessage.dataset.error = "true";
+    } else {
+      codeforcesActionMessage.textContent = response.warning || response.message || fallbackMessage;
+      await loadDashboard();
+      await loadCodeforcesStatus();
+    }
+    return response;
+  } catch {
+    codeforcesActionMessage.textContent =
+      "The extension could not reach Codeforces or its service worker. Check your connection and try again.";
+    codeforcesActionMessage.dataset.error = "true";
+    return null;
+  } finally {
+    button.disabled = button === syncCodeforcesButton
+      ? !codeforcesConfigured
+      : false;
+  }
+}
+
+codeforcesForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  await runCodeforcesAction(
+    saveCodeforcesButton,
+    { type: "SAVE_CODEFORCES_HANDLE", handle: codeforcesHandle.value },
+    "Codeforces handle could not be saved."
+  );
+});
+
+syncCodeforcesButton.addEventListener("click", async () => {
+  await runCodeforcesAction(
+    syncCodeforcesButton,
+    { type: "SYNC_CODEFORCES_NOW" },
+    "Codeforces sync did not complete."
+  );
+});
+
+disconnectCodeforcesButton.addEventListener("click", async () => {
+  if (!window.confirm("Disconnect Codeforces? Existing submissions will remain saved.")) {
+    return;
+  }
+  const response = await runCodeforcesAction(
+    disconnectCodeforcesButton,
+    { type: "DISCONNECT_CODEFORCES" },
+    "Codeforces disconnected."
+  );
+  if (response?.ok) {
+    codeforcesHandle.value = "";
+  }
+});
+
 loadSyncStatus().catch((error) => {
   githubConnectionStatus.textContent =
     error instanceof Error ? error.message : "GitHub synchronization status is unavailable.";
 });
 loadDashboard();
+loadCodeforcesStatus().catch((error) => {
+  codeforcesConnectionStatus.textContent =
+    error instanceof Error ? error.message : "Codeforces synchronization status is unavailable.";
+});

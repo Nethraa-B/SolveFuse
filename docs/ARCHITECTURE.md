@@ -8,7 +8,7 @@ SolveFuse is a standalone Chrome Extension for tracking accepted DSA submissions
 - **Platform:** Chrome Extension, Manifest V3
 - **Technology:** Vanilla JavaScript (ES6+), HTML, CSS, Chrome Storage API, and REST APIs
 
-This document describes the architecture and current implementation boundaries. The extension foundation, common submission engine, trusted local storage, GitHub synchronization queue, and initial metadata-only LeetCode capture are implemented. GeeksforGeeks and Codeforces capture remain unimplemented. The project is intended to run without a backend, paid APIs, React, or unnecessary dependencies.
+This document describes the architecture and current implementation boundaries. The extension foundation, common submission engine, trusted local storage, GitHub synchronization queue, LeetCode capture, and metadata-only Codeforces API integration are implemented. GeeksforGeeks capture remains unimplemented. The project is intended to run without a backend, paid APIs, React, or unnecessary dependencies.
 
 ## Design principles
 
@@ -28,9 +28,9 @@ This document describes the architecture and current implementation boundaries. 
 | `src/content/` | Content scripts injected on supported coding-platform pages. The current LeetCode script observes relevant DOM changes and submits validated metadata to the background worker. |
 | `src/platforms/leetcode/` | LeetCode page matching, conservative accepted-result detection, metadata mapping, and capture-message validation. Detection uses rendered page DOM only; it does not read private APIs, cookies, or session data. |
 | `src/platforms/geeksforgeeks/` | GeeksforGeeks page matching, accepted-submission detection, and platform-to-common-model mapping. |
-| `src/platforms/codeforces/` | Codeforces integration, prioritizing the official `user.status` API using a configured user handle and mapping its submission metadata to the common model. Browser-based source capture is optional and subject to platform restrictions. |
+| `src/platforms/codeforces/` | Public Codeforces `user.status` API client, response normalization, handle baseline, bounded incremental pagination, rate limiting, and retry-safe local sync state. |
 | `src/core/` | Platform-independent submission normalization, validation, stable identity generation, deduplication, and analytics. |
-| `src/storage/` | Trusted-context Chrome Storage API access for submissions, GitHub configuration, and the persistent synchronization queue. Chrome local storage is not an encrypted credential vault. |
+| `src/storage/` | Trusted-context Chrome Storage API access for submissions, GitHub configuration, synchronization queue, and Codeforces handle/checkpoint state. Chrome local storage is not an encrypted credential vault. |
 | `src/github/` | Configuration validation, GitHub REST Contents API client, deterministic Markdown paths, queue recovery, synchronization, and retry policy. |
 | `src/utils/` | Small shared utilities, such as date formatting or validation, that do not belong to a platform or feature module. |
 | `src/ui/popup/` | Compact extension popup for status, recent activity, and quick access to the dashboard. |
@@ -38,11 +38,11 @@ This document describes the architecture and current implementation boundaries. 
 | `assets/icons/` | Extension icon assets for the toolbar and browser surfaces. |
 | `tests/` | Automated tests for shared model, queue, platform mapping, and other isolated behavior as implementation is added. |
 
-The Manifest V3 extension requests storage and alarms permissions, GitHub API host access, and narrowly scoped LeetCode content-script match patterns for the initial integration. The LeetCode script is limited to problem and submission-detail pages and does not request separate LeetCode host access. GeeksforGeeks and Codeforces access and scripts remain deferred.
+The Manifest V3 extension requests storage and alarms permissions, GitHub and Codeforces API host access, and narrowly scoped LeetCode content-script match patterns. The LeetCode script is limited to problem and submission-detail pages and does not request separate LeetCode host access. Codeforces uses background API calls rather than content scripts. GeeksforGeeks access and scripts remain deferred.
 
 ## Submission lifecycle
 
-1. A platform integration obtains a completed **accepted** submission from supported page data or a platform API. The initial LeetCode integration requires an explicit rendered accepted result and a stable submission ID from the relevant submission URL or result link. Codeforces, when implemented, should prefer the official `user.status` API with a configured user handle.
+1. A platform integration obtains a completed **accepted** submission from supported page data or a platform API. LeetCode requires an explicit rendered accepted result and stable submission ID. Codeforces uses the official public `user.status` API with the configured handle and accepts only verdict `OK`.
 2. The platform adapter extracts available details and maps them into the common submission model.
 3. Core logic validates and deduplicates the record, then persists it locally before attempting any network synchronization.
 4. The GitHub integration processes queued records and updates their sync state after a confirmed result.
@@ -77,6 +77,8 @@ The shared model is platform-neutral. A submission is one accepted attempt; a pr
 | `platformSubmissionId` | Platform's submission identifier, when available. |
 | `problemKey` | Identity of the problem within its platform, based on `platform` and the platform's stable problem identifier when available. This is distinct from `submissionId`. |
 | `problemId` | Platform's stable problem identifier, when available. |
+| `contestId` | Optional Codeforces contest ID, preserved as a positive integer. |
+| `problemIndex` | Optional Codeforces problem index within its contest. |
 | `problemName` | Display name of the problem. |
 | `problemUrl` | Canonical problem URL. |
 | `submittedAt` | Submission timestamp in a normalized ISO 8601 representation, when available. |
@@ -101,9 +103,19 @@ Unique solved-problem analytics count distinct platform-specific `problemKey` va
 
 ## Metadata-only fallback
 
-Some platforms, pages, or browser contexts may not expose submission source code. In that case, SolveFuse stores and synchronizes metadata only: problem identity and URL, platform, acceptance, and any available language, timestamp, difficulty, rating, topic tags, runtime, or memory values. The LeetCode integration is metadata-only and never requests or captures source code. Codeforces synchronization should initially be metadata-only from the official `user.status` API using a configured user handle. `sourceCode` remains absent and `sourceCodeAvailable` is false.
+Some platforms, pages, or browser contexts may not expose submission source code. In that case, SolveFuse stores and synchronizes metadata only: problem identity and URL, platform, acceptance, and any available language, timestamp, difficulty, rating, topic tags, runtime, or memory values. The LeetCode integration is metadata-only and never requests or captures source code. Codeforces is metadata-only and never requests or scrapes source code. `sourceCode` remains absent and `sourceCodeAvailable` is false.
 
 The extension must not fabricate source text, treat inaccessible code as an error that discards the submission, or make metadata capture dependent on source-code access. Browser-based source capture is optional, should be separately enabled if implemented, and must respect platform restrictions and user choice.
+
+## Codeforces integration
+
+Codeforces synchronization uses only the official public `https://codeforces.com/api/user.status` endpoint and a user-supplied handle. It sends no password, API key, or authentication token. The dashboard validates a handle with a one-record request and explains that connecting establishes a baseline: the latest submission ID is saved, but earlier history is not imported. Saving the same handle retains its existing checkpoint; changing or disconnecting a handle does not delete submissions, GitHub credentials, or queued work.
+
+Only records with the exact verdict `OK` are stored. Submission ID, contest ID, problem index, canonical Codeforces problem identity/URL, exact `creationTimeSeconds` timestamp, language, rating, and tags are taken from the public response when available. Problem identity uses contest ID plus problem index. Rating remains a rating and is not converted into difficulty. Missing optional fields remain absent.
+
+The worker schedules synchronization every 15 minutes. Requests are separated by at least two seconds, with the last request time persisted so service-worker restarts do not reset the local rate limiter. Incremental scans request at most five pages of 100 records per run. If a bounded run reaches its page limit first, its continuation offset and scanned-head ID are persisted while the fully scanned checkpoint remains unchanged. On the next run, an unchanged newest submission permits resuming that offset; if new submissions shifted the offset, scanning safely rebases from the newest page. A changed page boundary during a run is treated as an error so the next run can retry without advancing the checkpoint. Repeated rows are harmless because submission identities are deduplicated. The checkpoint advances only after all pages up to the prior baseline are scanned and accepted records are stored and queued; failed requests, malformed pages, or local queue-write failures leave the prior checkpoint in place. GitHub network failures remain the GitHub queue's retry responsibility and do not discard local records.
+
+Pagination relies on the API returning a stable newest-first submission order. A changed API ordering, deleted/private history, or very large backlog may delay completion; bounded runs continue on later intervals or manual sync rather than importing an unbounded history in one worker run. Sync state is stored per configured handle in Chrome local storage; switching handles establishes a new baseline, and activity from multiple handles is not account-partitioned in the submission model.
 
 ## Local persistence and synchronization queue
 
@@ -121,6 +133,6 @@ The user supplies a fine-grained personal access token scoped to the selected re
 
 ## Popup and dashboard
 
-The popup is the quick status surface: it can summarize recent accepted submissions and indicate whether synchronization is current or needs attention. The dashboard is the detailed local view: it can list and filter submissions, show per-platform totals and progress analytics, configure and test a GitHub destination, disconnect, retry synchronization, and explain pending or failed queue items. Saving a configuration assigns previously unbound local submissions to that destination; already-bound queue items remain attached to their original destination. An optional revision-scheduling feature may let users plan problem reviews; keep its schedule and review state separate from the submission model, and defer its implementation until core capture, storage, and synchronization are stable.
+The popup is the quick status surface: it can summarize recent accepted submissions and indicate whether synchronization is current or needs attention. The dashboard shows local per-platform counts, configures GitHub synchronization, and configures, validates, manually syncs, or disconnects a Codeforces handle with its last successful synchronization time and errors. Codeforces history is not imported before the saved baseline. The dashboard also explains pending or failed GitHub queue items. Saving a GitHub configuration assigns previously unbound local submissions to that destination; already-bound queue items remain attached to their original destination. Advanced dashboard analytics and revision scheduling remain deferred.
 
 Both surfaces should derive submission data from the same local model and storage layer. Analytics should remain available from locally captured records without requiring a network connection; GitHub synchronization status is displayed separately from submission history. Revision schedules, if introduced, are managed as a separate optional feature and do not change submission history or counts.

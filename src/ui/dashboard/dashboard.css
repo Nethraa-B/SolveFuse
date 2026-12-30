@@ -178,13 +178,15 @@ section {
   font-weight: 650;
 }
 
-.github-fields {
+.github-fields,
+.codeforces-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
-.github-fields label {
+.github-fields label,
+.codeforces-fields label {
   display: grid;
   gap: 7px;
   color: #d4e2e7;
@@ -192,7 +194,8 @@ section {
   font-weight: 650;
 }
 
-.github-fields input {
+.github-fields input,
+.codeforces-fields input {
   width: 100%;
   min-height: 42px;
   padding: 9px 11px;
@@ -203,7 +206,8 @@ section {
   font: inherit;
 }
 
-.github-fields input:focus-visible {
+.github-fields input:focus-visible,
+.codeforces-fields input:focus-visible {
   border-color: #5eead4;
   outline: 2px solid #5eead4;
   outline-offset: 2px;
@@ -445,6 +449,10 @@ button:focus-visible {
   }
 
   .github-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .codeforces-fields {
     grid-template-columns: 1fr;
   }
 

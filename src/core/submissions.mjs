@@ -8,7 +8,8 @@ const OPTIONAL_TEXT_FIELDS = [
   "language",
   "difficulty",
   "primaryTopic",
-  "submittedAtRelative"
+  "submittedAtRelative",
+  "problemIndex"
 ];
 
 const OPTIONAL_MEASURE_FIELDS = [
@@ -126,6 +127,13 @@ export function normalizeSubmission(input, capturedAt = new Date().toISOString()
       return resultError("detectedAt must be a valid date string when provided.");
     }
     submission.detectedAt = new Date(input.detectedAt).toISOString();
+  }
+
+  if (input.contestId !== undefined) {
+    if (!Number.isSafeInteger(input.contestId) || input.contestId <= 0) {
+      return resultError("contestId must be a positive safe integer when provided.");
+    }
+    submission.contestId = input.contestId;
   }
 
   for (const field of OPTIONAL_TEXT_FIELDS) {

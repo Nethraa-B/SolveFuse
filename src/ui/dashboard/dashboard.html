@@ -62,6 +62,43 @@
         </div>
       </section>
 
+      <section aria-labelledby="codeforces-heading">
+        <div class="section-heading">
+          <h2 id="codeforces-heading">Codeforces synchronization</h2>
+          <p>Public accepted submissions are added to your local history and GitHub queue.</p>
+        </div>
+
+        <div class="github-card">
+          <p id="codeforces-connection-status" class="github-connection-status" role="status" aria-live="polite">
+            Checking Codeforces configuration…
+          </p>
+
+          <form id="codeforces-config-form" novalidate>
+            <div class="codeforces-fields">
+              <label>
+                Codeforces handle
+                <input id="codeforces-handle" name="handle" type="text" autocomplete="username" required>
+              </label>
+            </div>
+
+            <p class="destination-note">
+              Saving a handle records the current latest submission as a starting point. Older submissions
+              are not imported. Later accepted submissions sync automatically every 15 minutes; you can also
+              sync manually.
+            </p>
+
+            <div class="github-actions">
+              <button id="save-codeforces-handle" type="submit">Save and Validate Handle</button>
+              <button id="sync-codeforces-now" type="button" class="button-secondary" disabled>Sync now</button>
+              <button id="disconnect-codeforces" type="button" class="button-danger">Disconnect</button>
+            </div>
+
+            <p id="codeforces-last-sync" class="security-note">Last successful sync or baseline: Not yet connected.</p>
+            <p id="codeforces-action-message" class="action-message" aria-live="polite"></p>
+          </form>
+        </div>
+      </section>
+
       <section class="github-section" aria-labelledby="github-heading">
         <div class="section-heading">
           <h2 id="github-heading">GitHub synchronization</h2>

@@ -53,6 +53,8 @@ export function submissionMarkdown(submission, { includeSourceCode = false } = {
   addField(lines, "Platform", submission.platform);
   addField(lines, "Problem identity", submission.problemId ?? submission.problemKey);
   addField(lines, "Problem URL", submission.problemUrl);
+  addField(lines, "Contest ID", submission.contestId);
+  addField(lines, "Problem index", submission.problemIndex);
   addField(lines, "Submission identity", submission.platformSubmissionId ?? submission.submissionId);
   addField(lines, "Status", submission.status);
   addField(lines, "Submitted at", submission.submittedAt);

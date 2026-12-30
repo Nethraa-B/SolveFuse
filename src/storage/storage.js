@@ -23,13 +23,20 @@ export async function initializeStorage() {
     await chrome.storage.local.set({ submissions: [] });
   }
 
-  const syncData = await chrome.storage.local.get(["githubConfiguration", "syncQueue"]);
+  const syncData = await chrome.storage.local.get([
+    "githubConfiguration",
+    "syncQueue",
+    "codeforcesSyncState"
+  ]);
   const defaults = {};
   if (!Object.prototype.hasOwnProperty.call(syncData, "githubConfiguration")) {
     defaults.githubConfiguration = null;
   }
   if (!Object.prototype.hasOwnProperty.call(syncData, "syncQueue")) {
     defaults.syncQueue = [];
+  }
+  if (!Object.prototype.hasOwnProperty.call(syncData, "codeforcesSyncState")) {
+    defaults.codeforcesSyncState = null;
   }
   if (Object.keys(defaults).length) {
     await chrome.storage.local.set(defaults);
@@ -109,4 +116,40 @@ export async function writeSyncQueue(queue) {
     throw new TypeError("Synchronization queue must be an array.");
   }
   await chrome.storage.local.set({ syncQueue: queue });
+}
+
+export async function readCodeforcesSyncState() {
+  assertTrustedExtensionContext();
+
+  const stored = await chrome.storage.local.get({ codeforcesSyncState: null });
+  if (
+    stored.codeforcesSyncState !== null
+    && (
+      typeof stored.codeforcesSyncState !== "object"
+      || Array.isArray(stored.codeforcesSyncState)
+    )
+  ) {
+    throw new Error("Stored Codeforces sync state is not in the expected format.");
+  }
+  return stored.codeforcesSyncState;
+}
+
+export async function writeCodeforcesSyncState(state) {
+  assertTrustedExtensionContext();
+
+  if (
+    state !== null
+    && (
+      typeof state !== "object"
+      || Array.isArray(state)
+      || (
+        state.handle !== undefined
+        && state.handle !== null
+        && typeof state.handle !== "string"
+      )
+    )
+  ) {
+    throw new TypeError("Codeforces sync state is not in the expected format.");
+  }
+  await chrome.storage.local.set({ codeforcesSyncState: state });
 }

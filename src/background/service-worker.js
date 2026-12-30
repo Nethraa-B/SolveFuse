@@ -3,16 +3,20 @@ import { calculateSubmissionStats } from "../core/submissions.mjs";
 import {
   initializeStorage,
   readGitHubConfiguration,
+  readCodeforcesSyncState,
   readSubmissions,
   readSyncQueue,
   writeGitHubConfiguration,
+  writeCodeforcesSyncState,
   writeSubmissions,
   writeSyncQueue
 } from "../storage/storage.js";
 import { createGitHubSyncManager } from "../github/sync.mjs";
 import { validateLeetCodeCaptureMessage } from "../platforms/leetcode/message-validation.mjs";
+import { createCodeforcesSyncManager } from "../platforms/codeforces/sync.mjs";
 
 const SYNC_RETRY_ALARM = "solvefuse-github-sync";
+const CODEFORCES_SYNC_ALARM = "solvefuse-codeforces-sync";
 const submissionProcessor = createSubmissionProcessor({
   readSubmissions,
   writeSubmissions
@@ -31,6 +35,14 @@ const syncManager = createGitHubSyncManager({
   clearRetry: async () => {
     await chrome.alarms.clear(SYNC_RETRY_ALARM);
   }
+});
+const codeforcesSyncManager = createCodeforcesSyncManager({
+  storage: {
+    readCodeforcesSyncState,
+    writeCodeforcesSyncState
+  },
+  submissionProcessor,
+  githubSyncManager: syncManager
 });
 
 let storageInitialization;
@@ -62,17 +74,41 @@ function reportScheduledWorkFailure() {
   console.error("SolveFuse scheduled GitHub synchronization could not run.");
 }
 
+function updateCodeforcesAlarm() {
+  return ensureStorageInitialized()
+    .then(() => codeforcesSyncManager.getStatus())
+    .then((status) => {
+      if (status.configured) {
+        return chrome.alarms.create(CODEFORCES_SYNC_ALARM, {
+          delayInMinutes: 15,
+          periodInMinutes: 15
+        });
+      }
+      return chrome.alarms.clear(CODEFORCES_SYNC_ALARM);
+    });
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   runScheduledWork().catch(reportScheduledWorkFailure);
+  updateCodeforcesAlarm().catch(() => {
+    console.error("SolveFuse could not configure Codeforces periodic synchronization.");
+  });
 });
 
 chrome.runtime.onStartup.addListener(() => {
   runScheduledWork().catch(reportScheduledWorkFailure);
+  updateCodeforcesAlarm().catch(() => {
+    console.error("SolveFuse could not restore Codeforces periodic synchronization.");
+  });
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === SYNC_RETRY_ALARM) {
     runScheduledWork().catch(reportScheduledWorkFailure);
+  } else if (alarm.name === CODEFORCES_SYNC_ALARM) {
+    codeforcesSyncManager.runScheduledWork().catch(() => {
+      console.error("SolveFuse scheduled Codeforces synchronization failed.");
+    });
   }
 });
 
@@ -85,7 +121,11 @@ const dashboardOnlyMessages = new Set([
   "TEST_GITHUB_CONNECTION",
   "SAVE_GITHUB_CONFIGURATION",
   "DISCONNECT_GITHUB",
-  "RETRY_GITHUB_SYNC"
+  "RETRY_GITHUB_SYNC",
+  "GET_CODEFORCES_STATUS",
+  "SAVE_CODEFORCES_HANDLE",
+  "SYNC_CODEFORCES_NOW",
+  "DISCONNECT_CODEFORCES"
 ]);
 const messageFields = {
   GET_STATUS: ["type"],
@@ -96,7 +136,11 @@ const messageFields = {
   TEST_GITHUB_CONNECTION: ["type", "configuration"],
   SAVE_GITHUB_CONFIGURATION: ["type", "configuration"],
   DISCONNECT_GITHUB: ["type"],
-  RETRY_GITHUB_SYNC: ["type"]
+  RETRY_GITHUB_SYNC: ["type"],
+  GET_CODEFORCES_STATUS: ["type"],
+  SAVE_CODEFORCES_HANDLE: ["type", "handle"],
+  SYNC_CODEFORCES_NOW: ["type"],
+  DISCONNECT_CODEFORCES: ["type"]
 };
 
 function trustedPage(sender) {
@@ -207,6 +251,38 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       await syncManager.recover();
       await syncManager.processQueue();
       return { ok: true, status: await syncManager.getStatus() };
+    }
+
+    if (message.type === "GET_CODEFORCES_STATUS") {
+      return { ok: true, status: await codeforcesSyncManager.getStatus() };
+    }
+
+    if (message.type === "SAVE_CODEFORCES_HANDLE") {
+      const result = await codeforcesSyncManager.saveHandle(message.handle);
+      if (result.ok) {
+        try {
+          await chrome.alarms.create(CODEFORCES_SYNC_ALARM, {
+            delayInMinutes: 15,
+            periodInMinutes: 15
+          });
+        } catch {
+          return {
+            ...result,
+            warning: "The handle was saved, but periodic synchronization could not be scheduled. Use Sync now or reload the extension."
+          };
+        }
+      }
+      return result;
+    }
+
+    if (message.type === "SYNC_CODEFORCES_NOW") {
+      return codeforcesSyncManager.syncNow();
+    }
+
+    if (message.type === "DISCONNECT_CODEFORCES") {
+      const result = await codeforcesSyncManager.disconnect();
+      await chrome.alarms.clear(CODEFORCES_SYNC_ALARM);
+      return result;
     }
 
     if (message.type === "TEST_GITHUB_CONNECTION") {
